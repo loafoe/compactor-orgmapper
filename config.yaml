@@ -1,0 +1,11 @@
+compactor_orgmapper:
+  # Path where the overrides.yaml file will be written
+  runtime_config_file: /tmp/overrides.yaml
+  # Compactor mode: loki | mimir | tempo
+  mode: loki
+  # Namespace to watch (empty = all namespaces)
+  namespace: ""
+  # Path to kubeconfig file (empty = in-cluster config)
+  kubeconfig: ""
+  # Metrics server bind address (use "0" to disable)
+  metrics_bind_address: ":9180"
