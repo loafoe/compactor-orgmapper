@@ -111,6 +111,24 @@ make test
 make docker
 ```
 
+## Container Image
+
+Container images are available from GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/loafoe/compactor-orgmapper:latest
+```
+
+### Verifying Image Signatures
+
+All container images are signed using [cosign](https://github.com/sigstore/cosign) with keyless signing. To verify the signature:
+
+```bash
+cosign verify ghcr.io/loafoe/compactor-orgmapper:latest \
+  --certificate-identity-regexp='https://github.com/loafoe/compactor-orgmapper/' \
+  --certificate-oidc-issuer='https://token.actions.githubusercontent.com'
+```
+
 ## Running
 
 ```bash
