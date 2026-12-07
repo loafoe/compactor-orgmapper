@@ -49,23 +49,6 @@ func main() {
 		"metricsBindAddress", cfg.CompactorOrgmapper.MetricsBindAddress,
 	)
 
-	// Build manager options
-	mgrOpts := ctrl.Options{
-		Scheme: scheme,
-		Metrics: metricsserver.Options{
-			BindAddress: cfg.CompactorOrgmapper.MetricsBindAddress,
-		},
-	}
-
-	// Configure namespace filtering if specified
-	if cfg.CompactorOrgmapper.Namespace != "" {
-		mgrOpts.Cache = cache.Options{
-			DefaultNamespaces: map[string]cache.Config{
-				cfg.CompactorOrgmapper.Namespace: {},
-			},
-		}
-	}
-
 	// Get kubeconfig
 	restConfig := ctrl.GetConfigOrDie()
 	if cfg.CompactorOrgmapper.Kubeconfig != "" {
@@ -77,7 +60,7 @@ func main() {
 		}
 	}
 
-	mgr, err := ctrl.NewManager(restConfig, mgrOpts)
+	mgr, err := ctrl.NewManager(restConfig, managerOptions(cfg.CompactorOrgmapper))
 	if err != nil {
 		setupLog.Error(err, "unable to create manager")
 		os.Exit(1)
@@ -102,4 +85,17 @@ func main() {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
 	}
+}
+
+func managerOptions(cfg config.CompactorOrgmapperConfig) ctrl.Options {
+	opts := ctrl.Options{
+		Scheme:  scheme,
+		Metrics: metricsserver.Options{BindAddress: cfg.MetricsBindAddress},
+	}
+	if cfg.Namespace != "" {
+		opts.Cache = cache.Options{
+			DefaultNamespaces: map[string]cache.Config{cfg.Namespace: {}},
+		}
+	}
+	return opts
 }
