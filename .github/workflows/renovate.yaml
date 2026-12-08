@@ -1,0 +1,76 @@
+name: Renovate
+
+# Dependency updates, run as a scheduled workflow via the self-hosted
+# renovatebot/github-action rather than the hosted Mend app, same pattern as
+# github.com/loafoe/mt-mcp-proxy. Uses the workflow's own GITHUB_TOKEN; no
+# RENOVATE_TOKEN secret to mint, rotate or leak.
+on:
+  pull_request:
+    paths:
+      - 'renovate.json'
+      - '.github/workflows/renovate.yaml'
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      logLevel:
+        description: 'Renovate log level'
+        type: choice
+        options: [info, debug]
+        default: info
+
+# Two runs at once fight over the same branches; let a second run wait
+# instead of aborting with "repository has changed during renovation".
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+env:
+  RENOVATE_VERSION: 45.20.5
+
+jobs:
+  # A malformed renovate.json only shows up the next time the schedule
+  # fires, so validate it on the PR that changes it, against the same
+  # Renovate version the scheduled run uses.
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Validate configuration
+        run: npx --yes --package renovate@${{ env.RENOVATE_VERSION }} renovate-config-validator renovate.json
+
+  renovate:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    # contents: push branches. pull-requests: open them. issues: the
+    # Dependency Dashboard that config:recommended keeps.
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Self-hosted Renovate
+        uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
+        with:
+          renovate-version: ${{ env.RENOVATE_VERSION }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}

@@ -6,6 +6,10 @@ on:
       - main
     tags:
       - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   KO_DOCKER_REPO: ghcr.io/${{ github.repository }}
@@ -16,51 +20,57 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write  # Required for keyless signing
+      id-token: write # Required for keyless signing with Cosign
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          check-latest: true
+
+      - name: Run tests
+        run: go test ./...
 
       - name: Setup Ko
-        uses: ko-build/setup-ko@v0.9
+        uses: ko-build/setup-ko@v0.10
 
       - name: Setup Cosign
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: Login to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push (main)
-        if: github.ref == 'refs/heads/main'
-        id: build-main
+      - name: Compute image tags
+        id: tags
         run: |
-          DIGEST=$(ko build --bare --tags latest,main-${{ github.sha }} .)
-          echo "digest=${DIGEST}" >> $GITHUB_OUTPUT
+          tags="sha-${GITHUB_SHA::12}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tags="${tags},${GITHUB_REF_NAME}"
+          fi
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            tags="${tags},latest"
+          fi
+          echo "tags=${tags}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push (tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        id: build-tag
+      # ko cross-compiles for both platforms natively (no QEMU/buildx
+      # matrix needed) and pushes one multi-arch manifest in a single step.
+      - name: Build and push multi-arch image
+        id: build
         run: |
-          VERSION=${GITHUB_REF#refs/tags/}
-          DIGEST=$(ko build --bare --tags ${VERSION},latest .)
-          echo "digest=${DIGEST}" >> $GITHUB_OUTPUT
+          ko build --bare \
+            --platform=linux/amd64,linux/arm64 \
+            --tags="${{ steps.tags.outputs.tags }}" \
+            --image-refs=image-refs.txt \
+            .
+          echo "digest=$(head -n1 image-refs.txt)" >> "$GITHUB_OUTPUT"
 
-      - name: Sign image (main)
-        if: github.ref == 'refs/heads/main'
-        run: |
-          cosign sign --yes ${{ steps.build-main.outputs.digest }}
-
-      - name: Sign image (tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          cosign sign --yes ${{ steps.build-tag.outputs.digest }}
+      - name: Sign image (keyless)
+        run: cosign sign --yes "${{ steps.build.outputs.digest }}"

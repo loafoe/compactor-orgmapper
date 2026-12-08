@@ -188,8 +188,8 @@ func WriteFile(path, content string) error {
 	tmpName := tmp.Name()
 
 	defer func() {
-		tmp.Close()
-		os.Remove(tmpName) // Clean up temp file on error
+		_ = tmp.Close()
+		_ = os.Remove(tmpName) // Clean up temp file on error; already renamed away on success
 	}()
 
 	if _, err := tmp.WriteString(content); err != nil {

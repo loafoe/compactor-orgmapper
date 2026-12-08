@@ -1,0 +1,14 @@
+# ko build configuration.
+# https://ko.build/configuration/
+defaultBaseImage: cgr.dev/chainguard/static:latest
+
+builds:
+  - id: compactor-orgmapper
+    dir: .
+    main: .
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
