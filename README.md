@@ -4,7 +4,7 @@ A Kubernetes sidecar that watches Tenant Custom Resources from [provider-orgmapp
 
 ## Overview
 
-This sidecar uses controller-runtime informers to watch Tenant CRs and automatically generates `overrides.yaml` files whenever tenants are created, updated, or deleted. Only tenants with `Ready=True` and `Synced=True` conditions are included in the output.
+This sidecar uses controller-runtime informers to watch namespaced Tenant CRs (`tenant.orgmapper.m.crossplane.io/v1alpha1`, provider-orgmapper v0.9.0) and automatically generates `overrides.yaml` files whenever tenants are created, updated, or deleted. Only tenants with `Ready=True` and `Synced=True` conditions are included in the output.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -189,7 +189,7 @@ kind: ClusterRole
 metadata:
   name: compactor-orgmapper
 rules:
-  - apiGroups: ["tenant.orgmapper.crossplane.io"]
+  - apiGroups: ["tenant.orgmapper.m.crossplane.io"]
     resources: ["tenants"]
     verbs: ["get", "list", "watch"]
 ---
