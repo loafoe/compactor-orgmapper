@@ -6,7 +6,7 @@ toolchain go1.24.5
 
 require (
 	github.com/crossplane/crossplane-runtime/v2 v2.0.0
-	github.com/go-logr/logr v1.4.3
+	github.com/go-logr/logr v1.4.4
 	github.com/loafoe/provider-orgmapper v0.9.0
 	gopkg.in/yaml.v3 v3.0.1
 	k8s.io/api v0.33.3
